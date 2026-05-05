@@ -2,88 +2,93 @@
 
 API REST desenvolvida em .NET 8 para gerenciamento de clientes, produtos, estoque e pedidos.
 
-## Tecnologias utilizadas
+---
 
-- .NET 8
-- ASP.NET Core Web API
-- Entity Framework Core
-- SQL Server
-- Swagger/OpenAPI
-- xUnit
-- SQLite InMemory para testes de integração
+## Tecnologias
+
+| Tecnologia | Uso |
+|---|---|
+| .NET 8 | Runtime e SDK |
+| ASP.NET Core Web API | Framework HTTP |
+| Entity Framework Core | ORM e migrações |
+| SQL Server | Banco de dados principal |
+| SQLite InMemory | Banco de dados para testes |
+| Swagger / OpenAPI | Documentação da API |
+| xUnit | Testes unitários e de integração |
+
+---
 
 ## Estrutura da solução
-
-```text
 src/
-  ApiGestaoPedidos.Api
-  ApiGestaoPedidos.Application
-  ApiGestaoPedidos.Domain
-  ApiGestaoPedidos.Infrastructure
-
+ApiGestaoPedidos.Api             # Camada de apresentação (controllers, middleware, Swagger)
+ApiGestaoPedidos.Application     # Casos de uso e contratos de repositórios
+ApiGestaoPedidos.Domain          # Entidades e regras de negócio
+ApiGestaoPedidos.Infrastructure  # Persistência, EF Core, repositórios e UoW
 tests/
-  ApiGestaoPedidos.UnitTests
-  ApiGestaoPedidos.IntegrationTests
-Decisão arquitetural
+ApiGestaoPedidos.UnitTests        # Testes de domínio e regras puras
+ApiGestaoPedidos.IntegrationTests # Testes de fluxo completo (HTTP → DB)
 
-A solução foi implementada como um monólito modular organizado em camadas, inspirado em Arquitetura Limpa.
+---
 
-Optei por evitar microsserviços neste desafio, pois o domínio possui forte necessidade de consistência transacional entre pedido e estoque. Separar prematuramente em serviços distribuídos adicionaria complexidade com mensageria, consistência eventual, retries, idempotência e observabilidade distribuída.
+## Decisão arquitetural
 
-Camadas
-Domain
+A solução foi implementada como um **monólito modular em camadas**, inspirado em Clean Architecture.
 
-Contém as entidades e regras centrais de negócio:
+Microsserviços foram descartados neste estágio porque o domínio possui forte necessidade de **consistência transacional entre pedido e estoque**. Separar prematuramente em serviços distribuídos adicionaria complexidade desnecessária: mensageria, consistência eventual, retries, idempotência e observabilidade distribuída.
 
-Cliente
-Produto
-Pedido
-ItemPedido
-HistoricoStatusPedido
+### Camadas
 
-As regras intrínsecas das entidades ficam protegidas no domínio.
+| Camada | Responsabilidade |
+|---|---|
+| **Domain** | Entidades (`Cliente`, `Produto`, `Pedido`, `ItemPedido`, `HistoricoStatusPedido`) e regras intrínsecas de negócio |
+| **Application** | Orquestração dos casos de uso e contratos de repositórios |
+| **Infrastructure** | Persistência com EF Core, mapeamentos, repositórios e Unit of Work |
+| **API** | Endpoints REST, configuração do Swagger e middleware centralizado de erros |
 
-Application
+---
 
-Orquestra os casos de uso e define os contratos de repositórios.
+## Endpoints
 
-Infrastructure
+### Clientes
 
-Implementa persistência com Entity Framework Core, SQL Server, mapeamentos, repositórios e unidade de trabalho.
+| Método | Rota | Descrição |
+|---|---|---|
+| `POST` | `/api/clientes` | Criar cliente |
+| `GET` | `/api/clientes` | Listar clientes (paginado) |
+| `GET` | `/api/clientes/{id}` | Buscar cliente por ID |
+| `PATCH` | `/api/clientes/{id}/status` | Atualizar status do cliente |
 
-API
+### Produtos
 
-Expõe os endpoints REST, configura Swagger/OpenAPI e centraliza o tratamento de erros via middleware.
+| Método | Rota | Descrição |
+|---|---|---|
+| `POST` | `/api/produtos` | Criar produto |
+| `GET` | `/api/produtos` | Listar produtos (paginado) |
+| `GET` | `/api/produtos/{id}` | Buscar produto por ID |
+| `PUT` | `/api/produtos/{id}` | Atualizar produto |
+| `PATCH` | `/api/produtos/{id}/status` | Atualizar status |
+| `PATCH` | `/api/produtos/{id}/estoque` | Atualizar estoque |
+| `PATCH` | `/api/produtos/{id}/preco` | Atualizar preço |
 
-Endpoints
-Clientes
-POST /api/clientes
-GET /api/clientes
-GET /api/clientes/{id}
-PATCH /api/clientes/{id}/status
-Produtos
-POST /api/produtos
-GET /api/produtos
-GET /api/produtos/{id}
-PUT /api/produtos/{id}
-PATCH /api/produtos/{id}/status
-PATCH /api/produtos/{id}/estoque
-PATCH /api/produtos/{id}/preco
-Pedidos
-POST /api/pedidos
-GET /api/pedidos
-GET /api/pedidos/{id}
-PATCH /api/pedidos/{id}/status
-Paginação
+### Pedidos
 
-Os endpoints de listagem suportam paginação via query string.
+| Método | Rota | Descrição |
+|---|---|---|
+| `POST` | `/api/pedidos` | Criar pedido |
+| `GET` | `/api/pedidos` | Listar pedidos (paginado) |
+| `GET` | `/api/pedidos/{id}` | Buscar pedido por ID |
+| `PATCH` | `/api/pedidos/{id}/status` | Atualizar status do pedido |
 
-Exemplo:
+---
 
+## Paginação
+
+Todos os endpoints de listagem suportam paginação via query string:
 GET /api/clientes?pagina=1&tamanhoPagina=10
 
 Formato da resposta:
 
+```json
 {
   "itens": [],
   "pagina": 1,
@@ -91,150 +96,159 @@ Formato da resposta:
   "totalItens": 0,
   "totalPaginas": 0
 }
+```
 
-O tamanho máximo de página adotado é 100 registros.
+> O tamanho máximo de página é **100 registros**.
 
-Validações
+---
 
-As validações foram distribuídas conforme responsabilidade:
+## Validações
 
-regras da entidade ficam no domínio;
-regras que dependem de consulta ao banco ficam na camada Application;
-violações são convertidas em respostas HTTP pelo middleware da API.
+As validações são distribuídas conforme a responsabilidade de cada camada:
+
+- **Domain** — regras intrínsecas da entidade
+- **Application** — regras que dependem de consulta ao banco
+- **API** — conversão de violações em respostas HTTP via middleware
 
 Exemplos de validações implementadas:
 
-e-mail obrigatório e com formato válido;
-CPF/CNPJ validado algoritmicamente quando possuir 11 ou 14 dígitos;
-produto não pode ter preço menor ou igual a zero;
-estoque não pode ser negativo;
-pedido deve possuir ao menos um item;
-cliente inativo não pode criar pedido;
-produto inativo não pode ser adicionado ao pedido.
-Códigos HTTP
-201 Created para criação de recursos;
-200 OK para consultas e alterações com retorno;
-204 No Content para operações sem corpo de resposta;
-400 Bad Request para validações e regras de negócio;
-404 Not Found para recursos inexistentes;
-500 Internal Server Error para erros inesperados.
-Valores monetários
+- E-mail obrigatório e com formato válido
+- CPF/CNPJ validado algoritmicamente (11 ou 14 dígitos)
+- Preço do produto deve ser maior que zero
+- Estoque não pode ser negativo
+- Pedido deve possuir ao menos um item
+- Cliente inativo não pode criar pedido
+- Produto inativo não pode ser adicionado ao pedido
 
-Os valores monetários foram modelados com decimal.
+---
 
-Essa escolha evita problemas comuns de precisão binária existentes em double e float, sendo mais adequada para valores financeiros.
+## Códigos HTTP
 
-No banco de dados, os campos monetários são configurados com precisão decimal(18,2).
+| Código | Situação |
+|---|---|
+| `201 Created` | Criação de recursos |
+| `200 OK` | Consultas e alterações com retorno |
+| `204 No Content` | Operações sem corpo de resposta |
+| `400 Bad Request` | Validações e regras de negócio |
+| `404 Not Found` | Recursos inexistentes |
+| `500 Internal Server Error` | Erros inesperados |
 
-A API não aceita o valor total do pedido nem o preço unitário do item como fonte confiável enviada pelo cliente. Esses valores são calculados pela aplicação a partir dos dados persistidos.
+---
 
-Datas e fuso horário
+## 💰 Modelagem de dados
 
-As datas são persistidas em UTC no banco de dados.
+### Valores monetários
 
-Nos responses da API, as datas são convertidas para o fuso America/Sao_Paulo.
+Os valores monetários são modelados com `decimal`, evitando problemas de precisão binária de `double` e `float`. No banco de dados, os campos são configurados com `decimal(18,2)`.
 
-Essa decisão mantém consistência na persistência e apresenta as informações no fuso esperado pelo contexto do desafio.
+O valor total do pedido e o preço unitário do item **não são aceitos como entrada do cliente** — ambos são calculados pela aplicação a partir dos dados persistidos.
 
-Estratégia de estoque
+### Datas e fuso horário
+
+- As datas são persistidas em **UTC** no banco de dados.
+- Nos responses, as datas são convertidas para o fuso **America/Sao_Paulo**.
+
+---
+
+## Estratégia de estoque
 
 O estoque representa a quantidade disponível de cada produto para novos pedidos.
 
-Ao criar um pedido:
+Ao criar um pedido, a seguinte sequência ocorre dentro de uma **transação**:
 
-o cliente é validado;
-os produtos são carregados;
-o produto ativo é validado;
-o estoque suficiente é validado;
-o item do pedido é criado com o preço atual do produto;
-o estoque é debitado;
-o pedido é salvo.
+1. Validação do cliente
+2. Carregamento e validação dos produtos (ativo e com estoque suficiente)
+3. Criação dos itens do pedido com o **preço atual do produto**
+4. Débito do estoque
+5. Persistência do pedido
 
-A operação ocorre dentro de uma transação. Se qualquer item for inválido, o pedido não é criado e nenhum estoque é debitado parcialmente.
+Se qualquer etapa falhar, o pedido não é criado e **nenhum estoque é debitado parcialmente**.
 
-Concorrência de estoque
+### Concorrência de estoque
 
-A solução utiliza transação para garantir consistência dentro de uma requisição.
+A transação garante consistência dentro de uma única requisição. Para cenários com múltiplas requisições simultâneas, a evolução recomendada é adicionar **controle de concorrência otimista** com `RowVersion` no produto, retornando `409 Conflict` em caso de conflito e permitindo retry controlado.
 
-Em um cenário real com múltiplas requisições simultâneas disputando o mesmo estoque, a evolução recomendada seria adicionar controle de concorrência otimista com RowVersion no produto.
+---
 
-Dessa forma, se duas requisições tentarem alterar o mesmo estoque simultaneamente, uma delas poderia falhar com conflito de concorrência, permitindo tratamento com retry controlado ou retorno 409 Conflict.
+## Histórico de status
 
-Histórico de status
+- Toda transição válida de status gera um registro histórico.
+- A criação do pedido gera automaticamente um registro com status `Criado`.
+- Transições inválidas não geram histórico.
+- Enviar o mesmo status atual retorna erro de regra de negócio.
 
-Toda transição válida de status gera histórico.
+---
 
-A criação do pedido também gera um registro inicial com status Criado.
+## Testes
 
-Transições inválidas não geram histórico.
+### Testes unitários
 
-Caso o status enviado seja igual ao status atual, a API retorna erro de regra de negócio.
+Validam regras puras de domínio:
 
-Testes
+- Criação de produto e cliente
+- Estoque negativo e débito de estoque
+- Criação de pedido e cálculo de total
+- Transições de status
 
-Foram implementados testes unitários e testes de integração.
+### Testes de integração
 
-Testes unitários
+Validam o fluxo completo: `HTTP → Controller → Application → Infrastructure → Banco`
 
-Validam regras puras de domínio, como:
+Utilizam **SQLite InMemory** para execução local sem dependência de banco externo.
 
-criação de produto;
-estoque negativo;
-débito de estoque;
-criação de pedido;
-cálculo de total;
-transições de status.
-Testes de integração
+---
 
-Validam o fluxo completo:
+## Como executar
 
-HTTP -> Controller -> Application -> Infrastructure -> Banco
-
-Foi utilizado SQLite InMemory para facilitar a execução local e evitar dependência de banco externo durante os testes.
-
-Como executar
-
-Restaurar pacotes:
-
-dotnet restore
-
-Aplicar migrations:
-
-dotnet ef database update --project src/ApiGestaoPedidos.Infrastructure --startup-project src/ApiGestaoPedidos.Api --context AplicacaoDbContext
-
-Executar API:
-
-dotnet run --project src/ApiGestaoPedidos.Api
-
-Executar testes:
-
-dotnet test
-Pontos fora do escopo e evolução futura
-
-Caso a solução evoluísse para um cenário real de produção, com maior volume de dados, múltiplos times e necessidade de escalabilidade horizontal, a próxima evolução natural seria a decomposição do monólito modular em microsserviços orientados por domínio.
-
-Uma possível divisão seria:
-
-Serviço de Clientes: responsável pelo ciclo de vida de clientes;
-Serviço de Catálogo/Produtos: responsável por produtos, preços e estoque;
-Serviço de Pedidos: responsável pela criação e fluxo de status dos pedidos;
-Serviço de Auditoria/Histórico: responsável pelo armazenamento e consulta de eventos históricos.
-
-A comunicação entre serviços poderia ser realizada de forma assíncrona utilizando RabbitMQ, através de eventos de domínio como:
-
-PedidoCriado;
-PedidoPago;
-PedidoCancelado;
-EstoqueDebitado;
-ProdutoAtualizado.
-
-Essa abordagem permitiria escalabilidade independente por domínio, menor acoplamento entre contextos, processamento assíncrono de eventos e maior resiliência operacional.
-
-Em resumo, para este desafio optei por um monólito modular porque ele atende melhor à necessidade de consistência transacional entre pedido e estoque. Com crescimento de escala ou múltiplos times, a evolução natural seria quebrar por bounded contexts e integrar os serviços via mensageria.
-
-
-Depois rode:
+**1. Restaurar pacotes**
 
 ```bash
-git add README.md
-git commit -m "docs: standardize project documentation"
+dotnet restore
+```
+
+**2. Aplicar migrations**
+
+```bash
+dotnet ef database update \
+  --project src/ApiGestaoPedidos.Infrastructure \
+  --startup-project src/ApiGestaoPedidos.Api \
+  --context AplicacaoDbContext
+```
+
+**3. Executar a API**
+
+```bash
+dotnet run --project src/ApiGestaoPedidos.Api
+```
+
+**4. Executar os testes**
+
+```bash
+dotnet test
+```
+
+Após subir a API, a documentação estará disponível em:
+https://localhost:{porta}/swagger
+
+---
+
+## Evolução futura
+
+Para um cenário de produção com maior volume de dados, múltiplos times e necessidade de escalabilidade horizontal, a evolução natural seria a decomposição em **microsserviços orientados por domínio**:
+
+| Serviço | Responsabilidade |
+|---|---|
+| Serviço de Clientes | Ciclo de vida de clientes |
+| Serviço de Catálogo / Produtos | Produtos, preços e estoque |
+| Serviço de Pedidos | Criação e fluxo de status |
+| Serviço de Auditoria / Histórico | Armazenamento e consulta de eventos |
+
+A comunicação entre serviços seria assíncrona via **RabbitMQ**, com eventos de domínio como:
+
+- `PedidoCriado`
+- `PedidoPago`
+- `PedidoCancelado`
+- `EstoqueDebitado`
+- `ProdutoAtualizado`
+
+Essa arquitetura permitiria escalabilidade independente por domínio, menor acoplamento entre contextos e maior resiliência operacional.
