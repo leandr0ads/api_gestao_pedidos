@@ -10,4 +10,6 @@ TestResults/
 *.db-shm
 *.db-wal
 
+*.http
+
 appsettings.Development.json
